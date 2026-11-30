@@ -1737,6 +1737,48 @@ ${stockText}
               <p className="text-xs text-muted ml-1">
                 💡 Search by size (205/55R16, 20555R16, or 2055516), brand, or model. Filters live in the left sidebar.
               </p>
+
+              {/* === QUICK PRICING PILLS BAR === */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                  🏷️ Pricing Rule:
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { label: '+$10 Markup', type: 'flat', value: 10 },
+                    { label: '+$15 Markup', type: 'flat', value: 15 },
+                    { label: '+$20 Markup', type: 'flat', value: 20 },
+                    { label: 'Suggested Retail (+20%)', type: 'percent', value: 20 },
+                    { label: 'MSRP (+25%)', type: 'percent', value: 25 },
+                  ].map((pill, i) => {
+                    const currentMarkup = pricingConfig?.markup || { type: 'flat', value: 10 };
+                    const isSelected = currentMarkup.type === pill.type && Number(currentMarkup.value) === pill.value;
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        aria-pressed={isSelected}
+                        className={`filter-pill text-xs px-3 py-1 flex items-center gap-1.5 transition-all shadow-sm ${
+                          isSelected
+                            ? 'bg-slate-900 border-slate-900 text-white font-semibold'
+                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-400 hover:bg-slate-50'
+                        }`}
+                        onClick={() => {
+                          if (setPricingConfig) {
+                            setPricingConfig(prev => ({
+                              ...(prev || {}),
+                              markup: { type: pill.type, value: pill.value },
+                            }));
+                          }
+                        }}
+                      >
+                        {isSelected && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />}
+                        <span>{pill.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           </div>
 
