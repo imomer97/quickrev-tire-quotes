@@ -14,3 +14,5 @@ sync-state.json
 QuickRev-Options-*.pdf
 logo-assets/
 logo-animation-test.html
+.neon
+.env.local

@@ -123,6 +123,7 @@ export function isSeasonApplicable(item) {
 // ========== DISTRIBUTORS ==========
 export const DISTRIBUTORS = [
   { id: 'canadaTire', name: 'Canada Tire', hasApi: true },
+  { id: 'dtTire', name: 'DT Tire (Groupe Touchette)', hasApi: true },
   { id: 'starTires', name: 'Star Tires LTD', hasApi: false },
   { id: 'convenient', name: 'Convenient Auto & Tire', hasApi: false },
 ];
@@ -137,17 +138,22 @@ export const TIERS = {
 // ========== DISTRIBUTOR BRAND MAPPING ==========
 export const DISTRIBUTOR_BRANDS = {
   canadaTire: {
-    premium: ['Nexen', 'Cooper', 'Vredestein'],
-    midRange: ['Kenda Tire'],
-    affordable: ['Ovation', 'Minerva'],
+    premium: ['Nexen', 'Cooper', 'Vredestein', 'Pirelli', 'Michelin', 'Bridgestone', 'Continental', 'Goodyear'],
+    midRange: ['Kenda Tire', 'Hankook', 'Falken', 'Kumho', 'Toyo'],
+    affordable: ['Ovation', 'Minerva', 'Boto', 'Westlake', 'Linglong', 'Triangle'],
+  },
+  dtTire: {
+    premium: ['Michelin', 'BFGoodrich', 'Uniroyal', 'Bridgestone', 'Firestone', 'Continental', 'General', 'Pirelli', 'Yokohama', 'Toyo', 'Goodyear', 'Dunlop'],
+    midRange: ['Nexen', 'Kumho', 'Falken', 'Cooper', 'GT Radial', 'Maxxis', 'Laufenn', 'Hercules'],
+    affordable: ['Starfire', 'Ironman', 'Roadx', 'Sailun', 'Supermax', 'Presa'],
   },
   starTires: {
     premium: ['Yokohama', 'Kumho'],
     midRange: ['Radar Dimax'],
-    affordable: ['Lanvigator', 'Joyroad'],
+    affordable: ['Lanvigator', 'Joyroad', 'BOTO'],
   },
   convenient: {
-    affordable: ['BOTO', 'Winda', 'Haida'],
+    affordable: ['BOTO', 'Winda', 'Haida', 'Lanvigator'],
   },
 };
 

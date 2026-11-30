@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { DISTRIBUTORS, getTierForBrand, SEASONS, calculateRetailPrice, setPricingConfig } from '../data/distributors.js';
+import seedData from '../data/seedInventory.json';
 
 const STORAGE_KEY = 'quickrev_tire_inventory';
 const LOCATIONS_KEY = 'quickrev_ct_locations';
@@ -103,6 +104,7 @@ function normalizeDistributor(rawDistributor, distributors = DISTRIBUTORS) {
   
   // Check partial match (e.g., "Canada Tire" → "canadaTire")
   if (normalized.includes('canada')) return 'canadaTire';
+  if (normalized.includes('touchette') || normalized.includes('dt tire') || normalized.includes('dttire')) return 'dtTire';
   if (normalized.includes('star')) return 'starTires';
   if (normalized.includes('convenient')) return 'convenient';
   
@@ -112,8 +114,19 @@ function normalizeDistributor(rawDistributor, distributors = DISTRIBUTORS) {
 
 export function useTireData() {
   const [tires, setTires] = useState(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return normalizeTires(stored !== null ? JSON.parse(stored) : []);
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored !== null) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return normalizeTires(parsed);
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to parse localStorage tire inventory:', e);
+    }
+    // Fallback seed inventory when localStorage is empty
+    return normalizeTires(seedData?.manualTires || []);
   });
 
   const [isLoading, setIsLoading] = useState(false);
@@ -121,40 +134,48 @@ export function useTireData() {
   const [warehouseLocations, setWarehouseLocations] = useState(() => {
     try {
       const stored = localStorage.getItem(LOCATIONS_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return seedData?.warehouseLocations || [];
   });
 
   const [lastSyncAt, setLastSyncAt] = useState(() => localStorage.getItem(LAST_SYNC_KEY) || null);
   const [customDistributors, setCustomDistributors] = useState(() => {
     try {
       const stored = localStorage.getItem(CUSTOM_DIST_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return seedData?.customDistributors || [];
   });
   // Per-vehicle-type install-service rates, shared across devices via the
   // same cloud sync as the catalog.
   const [installServiceRates, setInstallServiceRates] = useState(() => {
     try {
       const stored = localStorage.getItem(INSTALL_RATES_KEY);
-      return stored ? JSON.parse(stored) : {};
-    } catch {
-      return {};
-    }
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) return parsed;
+      }
+    } catch {}
+    return seedData?.installServiceRates || {};
   });
   // Vehicle fitment database (year/make/model/trim → rim size + SKU) shared
   // across devices via the cloud sync, same as install-service rates.
   const [fitments, setFitments] = useState(() => {
     try {
       const stored = localStorage.getItem(FITMENTS_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return seedData?.fitments || [];
   });
   const [syncAllRunning, setSyncAllRunning] = useState(false);
   // Live progress for the header sync button, e.g.

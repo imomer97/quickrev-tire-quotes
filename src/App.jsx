@@ -6,6 +6,8 @@ import BundleBuilder from './components/BundleBuilder.jsx';
 import ImportPanel from './components/ImportPanel.jsx';
 import CustomersPage from './components/CustomersPage.jsx';
 import SettingsPage from './components/SettingsPage.jsx';
+import DTHubPanel from './components/DTHubPanel.jsx';
+import DTWheelsPanel from './components/DTWheelsPanel.jsx';
 import { useTireData } from './hooks/useTireData.js';
 import { useQuoteHistory } from './hooks/useQuoteHistory.js';
 
@@ -94,6 +96,18 @@ export default function App() {
             pricingConfig={pricingConfig}
             setPricingConfig={setPricingConfig}
           />
+        )}
+        {activeTab === 'dtTire' && (
+          <DTHubPanel onSelectTire={(tire) => {
+            if (addTire) addTire(tire);
+            setActiveTab('search');
+          }} />
+        )}
+        {activeTab === 'dtWheels' && (
+          <DTWheelsPanel onSelectWheel={(wheel) => {
+            if (addTire) addTire(wheel);
+            setActiveTab('search');
+          }} />
         )}
         {activeTab === 'fitment' && (
           <FitmentFinder

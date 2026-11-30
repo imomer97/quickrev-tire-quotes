@@ -45,6 +45,42 @@ function getCredentials() {
   };
 }
 
+const GT_CONFIG = {
+  qa: {
+    baseUrl: 'https://api-qa.grtouchette.com/GTAPIPOS/v1',
+  },
+  production: {
+    baseUrl: 'https://api.grtouchette.com/GTAPIPOS/v1',
+  },
+};
+
+function getGTCredentials() {
+  return {
+    b2bId: process.env.GT_B2B_ID || '',
+    secretKey: process.env.GT_SECRET_KEY || '',
+    soldTo_id: process.env.GT_SOLD_TO_ID || '',
+    soldTo_key: process.env.GT_SOLD_TO_KEY || '',
+    environment: (process.env.GT_ENVIRONMENT || 'qa').toLowerCase(),
+  };
+}
+
+/**
+ * Generate Groupe Touchette Signature & Timestamp
+ * Signature = Base64(HMAC_SHA256(secretKey, `${b2bId}_${UtcNow}_${soldTo_id}_${soldTo_key}_${b2bId}`))
+ */
+function generateGTSignature(creds) {
+  const now = new Date();
+  // Format: yyyy-MM-ddTHH:mm:ss.SSS (ISO string without trailing Z)
+  const utcNow = now.toISOString().slice(0, 23);
+  const plainText = `${creds.b2bId}_${utcNow}_${creds.soldTo_id}_${creds.soldTo_key}_${creds.b2bId}`;
+  const signature = crypto
+    .createHmac('sha256', creds.secretKey)
+    .update(plainText)
+    .digest('base64');
+
+  return { utcNow, signature };
+}
+
 /**
  * Resolve the NetSuite account/endpoint for the configured environment.
  * The account ID is read from CT_ACCOUNT_ID (defaults to 8031691) so it can be
@@ -71,6 +107,14 @@ function getAccountConfig(environment) {
 // free tier, whose filesystem is ephemeral and wiped on every restart or
 // redeploy). A local JSON file is used only as a development fallback.
 const store = (() => {
+  const file = path.join(__dirname, 'sync-state.json');
+  const readFileFallback = () => {
+    try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+  };
+  const writeFileFallback = (data) => {
+    try { fs.writeFileSync(file, JSON.stringify(data, null, 2)); } catch {}
+  };
+
   const dbUrl = process.env.DATABASE_URL;
   if (dbUrl) {
     const pool = new pg.Pool({
@@ -82,30 +126,46 @@ const store = (() => {
       id integer PRIMARY KEY,
       data jsonb NOT NULL,
       updated_at timestamptz NOT NULL DEFAULT now()
-    )`).catch(err => console.error('sync_state table init failed:', err.message));
+    )`).catch(err => console.error('sync_state table init failed (falling back to sync-state.json):', err.message));
     return {
       kind: 'postgres',
       async read() {
-        const r = await pool.query('SELECT data FROM sync_state WHERE id = 1');
-        return r.rows[0]?.data || null;
+        try {
+          const r = await pool.query('SELECT data FROM sync_state WHERE id = 1');
+          if (r.rows[0]?.data) return r.rows[0].data;
+        } catch (err) {
+          console.warn('Postgres read failed, falling back to sync-state.json:', err.message);
+        }
+        return readFileFallback();
       },
       async write(data) {
-        await pool.query(
-          `INSERT INTO sync_state (id, data, updated_at) VALUES (1, $1, now())
-           ON CONFLICT (id) DO UPDATE SET data = $1, updated_at = now()`,
-          [JSON.stringify(data)]
-        );
+        try {
+          await pool.query(
+            `INSERT INTO sync_state (id, data, updated_at) VALUES (1, $1, now())
+             ON CONFLICT (id) DO UPDATE SET data = $1, updated_at = now()`,
+            [JSON.stringify(data)]
+          );
+        } catch (err) {
+          console.warn('Postgres write failed, saving locally to sync-state.json:', err.message);
+        }
+        writeFileFallback(data);
       },
-      async ping() { await pool.query('SELECT 1'); return true; },
+      async ping() {
+        try {
+          await pool.query('SELECT 1');
+          return true;
+        } catch {
+          return false;
+        }
+      },
     };
   }
-  const file = path.join(__dirname, 'sync-state.json');
   return {
     kind: 'file',
     async read() {
-      try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+      return readFileFallback();
     },
-    async write(data) { fs.writeFileSync(file, JSON.stringify(data, null, 2)); },
+    async write(data) { writeFileFallback(data); },
     async ping() { return true; },
   };
 })();
@@ -573,6 +633,7 @@ function generateOAuthAuth(method, baseUrl, script, deploy, creds) {
 // === HEALTH CHECK ===
 app.get('/api/health', async (req, res) => {
   const creds = getCredentials();
+  const gtCreds = getGTCredentials();
   const missing = [];
   if (!creds.consumerKey) missing.push('CT_CONSUMER_KEY');
   if (!creds.consumerSecret) missing.push('CT_CONSUMER_SECRET');
@@ -580,6 +641,12 @@ app.get('/api/health', async (req, res) => {
   if (!creds.tokenSecret) missing.push('CT_TOKEN_SECRET');
   if (!creds.customerId) missing.push('CT_CUSTOMER_ID');
   if (!creds.customerToken) missing.push('CT_CUSTOMER_TOKEN');
+
+  const gtMissing = [];
+  if (!gtCreds.b2bId) gtMissing.push('GT_B2B_ID');
+  if (!gtCreds.secretKey) gtMissing.push('GT_SECRET_KEY');
+  if (!gtCreds.soldTo_id) gtMissing.push('GT_SOLD_TO_ID');
+  if (!gtCreds.soldTo_key) gtMissing.push('GT_SOLD_TO_KEY');
 
   let storageOk = null;
   if (store.kind === 'postgres') {
@@ -597,6 +664,9 @@ app.get('/api/health', async (req, res) => {
     accountId: getAccountConfig(creds.environment).accountId,
     storage: store.kind,
     storageOk,
+    gtStatus: gtMissing.length === 0 ? 'ok' : 'missing_credentials',
+    gtMissing,
+    gtEnvironment: gtCreds.environment,
   });
 });
 
@@ -800,6 +870,135 @@ app.post('/api/canada-tire/shipto', async (req, res) => {
   } catch (error) {
     res.status(500).json({ success: false, error: { code: 500, errorMsg: error.message } });
   }
+});
+
+// ============================================================
+// GROUPE TOUCHETTE (DT TIRE) REST API ENDPOINTS
+// ============================================================
+
+/**
+ * Universal dispatcher for Groupe Touchette services:
+ * - TireInquiry
+ * - WheelInquiry
+ * - PlaceOrder
+ * - OrderStatus
+ */
+async function callGroupeTouchetteService(service, reqBody, language = 'en') {
+  const creds = getGTCredentials();
+  const missing = [];
+  if (!creds.b2bId) missing.push('GT_B2B_ID');
+  if (!creds.secretKey) missing.push('GT_SECRET_KEY');
+  if (!creds.soldTo_id) missing.push('GT_SOLD_TO_ID');
+  if (!creds.soldTo_key) missing.push('GT_SOLD_TO_KEY');
+
+  if (missing.length > 0) {
+    return {
+      success: false,
+      isConfigError: true,
+      error: `Missing Groupe Touchette credentials: ${missing.join(', ')}. Please configure them in your .env file.`,
+      missingFields: missing,
+    };
+  }
+
+  const env = GT_CONFIG[creds.environment] || GT_CONFIG.qa;
+  const { utcNow, signature } = generateGTSignature(creds);
+
+  // Format: {baseURL}/{service}/{b2bId}/{language}/{UtcNow}
+  const endpointUrl = `${env.baseUrl}/${service}/${encodeURIComponent(creds.b2bId)}/${language}/${encodeURIComponent(utcNow)}`;
+
+  // Construct payload conforming to Touchette specs
+  const payload = {
+    signature,
+    soldTo: {
+      id: creds.soldTo_id,
+      key: creds.soldTo_key,
+    },
+    ...reqBody,
+  };
+
+  try {
+    const response = await fetch(endpointUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const responseText = await response.text();
+    let data;
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      data = { errorCode: `HTTP_${response.status}`, message: responseText };
+    }
+
+    return {
+      success: response.ok && (!data.errorCode || data.errorCode === ''),
+      status: response.status,
+      data,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error: err.message,
+    };
+  }
+}
+
+// 1. TireInquiry (Real-time live tire lookup with pricing & ETA)
+app.post('/api/touchette/tires', async (req, res) => {
+  const { product = [], rqmtCode = [], language = 'en' } = req.body;
+  // Default rqmtCodes: 001:E (ETA) and 002:X (Pricing) if not explicitly supplied
+  const finalRqmtCodes = rqmtCode.length > 0 ? rqmtCode : [
+    { key: '001', value: 'E' },
+    { key: '002', value: 'X' },
+  ];
+
+  const result = await callGroupeTouchetteService('TireInquiry', {
+    rqmtCode: finalRqmtCodes,
+    product,
+  }, language);
+
+  res.status(result.isConfigError ? 400 : (result.status || 200)).json(result);
+});
+
+// 2. WheelInquiry (Real-time live wheel lookup)
+app.post('/api/touchette/wheels', async (req, res) => {
+  const { product = [], rqmtCode = [], language = 'en' } = req.body;
+  const finalRqmtCodes = rqmtCode.length > 0 ? rqmtCode : [
+    { key: '001', value: 'E' },
+    { key: '002', value: 'X' },
+  ];
+
+  const result = await callGroupeTouchetteService('WheelInquiry', {
+    rqmtCode: finalRqmtCodes,
+    product,
+  }, language);
+
+  res.status(result.isConfigError ? 400 : (result.status || 200)).json(result);
+});
+
+// 3. PlaceOrder (Submit purchase order directly to DT Tire)
+app.post('/api/touchette/order/place', async (req, res) => {
+  const { product = [], purchaseOrder = '', rqmtCode = [], language = 'en' } = req.body;
+  const result = await callGroupeTouchetteService('PlaceOrder', {
+    purchaseOrder,
+    rqmtCode, // e.g. [{ key: 'PU', value: 'N' }]
+    product,
+  }, language);
+
+  res.status(result.isConfigError ? 400 : (result.status || 200)).json(result);
+});
+
+// 4. OrderStatus (Track orders: recent list or specific orderNumber)
+app.post('/api/touchette/order/status', async (req, res) => {
+  const { order = [], language = 'en' } = req.body;
+  const result = await callGroupeTouchetteService('OrderStatus', {
+    order,
+  }, language);
+
+  res.status(result.isConfigError ? 400 : (result.status || 200)).json(result);
 });
 
 // === STATIC PRODUCTION BUILD ===
