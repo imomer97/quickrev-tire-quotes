@@ -648,6 +648,8 @@ app.get('/api/health', async (req, res) => {
   if (!gtCreds.soldTo_id) gtMissing.push('GT_SOLD_TO_ID');
   if (!gtCreds.soldTo_key) gtMissing.push('GT_SOLD_TO_KEY');
 
+  const catKey = process.env.CAT_API_KEY || '';
+
   let storageOk = null;
   if (store.kind === 'postgres') {
     try {
@@ -667,6 +669,8 @@ app.get('/api/health', async (req, res) => {
     gtStatus: gtMissing.length === 0 ? 'ok' : 'missing_credentials',
     gtMissing,
     gtEnvironment: gtCreds.environment,
+    catStatus: catKey ? 'ok' : 'missing_credentials',
+    catConfigured: !!catKey,
   });
 });
 
@@ -999,6 +1003,168 @@ app.post('/api/touchette/order/status', async (req, res) => {
   }, language);
 
   res.status(result.isConfigError ? 400 : (result.status || 200)).json(result);
+});
+
+// ============================================================
+// CONVENIENT AUTO & TIRE (CAT) WHOLESALE CLIENT API (v1)
+// Cloudflare Workers Base URL: https://cat-wholesale.cathalifax.workers.dev/api/v1
+// Auth: Authorization: Bearer <CAT_API_KEY>
+// Limit: 60 req/min
+// ============================================================
+const CAT_BASE_URL = process.env.CAT_BASE_URL || 'https://cat-wholesale.cathalifax.workers.dev/api/v1';
+
+function getCatApiKey() {
+  return process.env.CAT_API_KEY || '';
+}
+
+// 1. Account verification (/me)
+app.get('/api/cat/me', async (req, res) => {
+  const key = getCatApiKey();
+  if (!key) {
+    return res.status(400).json({ error: { code: 'missing_credentials', message: 'CAT_API_KEY is not configured on server. Check your environment variables.' } });
+  }
+  try {
+    const response = await fetch(`${CAT_BASE_URL}/me`, {
+      headers: { 'Authorization': `Bearer ${key}` }
+    });
+    const data = await response.json();
+    res.status(response.status).json(data);
+  } catch (err) {
+    res.status(500).json({ error: { code: 'fetch_error', message: err.message } });
+  }
+});
+
+// 2. Search tires by size (/tires?size=225/65R17)
+app.get('/api/cat/tires', async (req, res) => {
+  const key = getCatApiKey();
+  if (!key) {
+    return res.status(400).json({ error: { code: 'missing_credentials', message: 'CAT_API_KEY is not configured on server. Check your environment variables.' } });
+  }
+  try {
+    const query = new URLSearchParams(req.query).toString();
+    const response = await fetch(`${CAT_BASE_URL}/tires${query ? `?${query}` : ''}`, {
+      headers: { 'Authorization': `Bearer ${key}` }
+    });
+    const data = await response.json();
+    res.status(response.status).json(data);
+  } catch (err) {
+    res.status(500).json({ error: { code: 'fetch_error', message: err.message } });
+  }
+});
+
+// 3. Search rims (/rims)
+app.get('/api/cat/rims', async (req, res) => {
+  const key = getCatApiKey();
+  if (!key) {
+    return res.status(400).json({ error: { code: 'missing_credentials', message: 'CAT_API_KEY is not configured on server. Check your environment variables.' } });
+  }
+  try {
+    const query = new URLSearchParams(req.query).toString();
+    const response = await fetch(`${CAT_BASE_URL}/rims${query ? `?${query}` : ''}`, {
+      headers: { 'Authorization': `Bearer ${key}` }
+    });
+    const data = await response.json();
+    res.status(response.status).json(data);
+  } catch (err) {
+    res.status(500).json({ error: { code: 'fetch_error', message: err.message } });
+  }
+});
+
+// 4. Look up item by part_id (/items/{part_id})
+app.get('/api/cat/items/:part_id', async (req, res) => {
+  const key = getCatApiKey();
+  if (!key) {
+    return res.status(400).json({ error: { code: 'missing_credentials', message: 'CAT_API_KEY is not configured on server. Check your environment variables.' } });
+  }
+  try {
+    const query = new URLSearchParams(req.query).toString();
+    const response = await fetch(`${CAT_BASE_URL}/items/${encodeURIComponent(req.params.part_id)}${query ? `?${query}` : ''}`, {
+      headers: { 'Authorization': `Bearer ${key}` }
+    });
+    const data = await response.json();
+    res.status(response.status).json(data);
+  } catch (err) {
+    res.status(500).json({ error: { code: 'fetch_error', message: err.message } });
+  }
+});
+
+// 5. Get orders list or single order
+app.get('/api/cat/orders', async (req, res) => {
+  const key = getCatApiKey();
+  if (!key) {
+    return res.status(400).json({ error: { code: 'missing_credentials', message: 'CAT_API_KEY is not configured on server. Check your environment variables.' } });
+  }
+  try {
+    const query = new URLSearchParams(req.query).toString();
+    const response = await fetch(`${CAT_BASE_URL}/orders${query ? `?${query}` : ''}`, {
+      headers: { 'Authorization': `Bearer ${key}` }
+    });
+    const data = await response.json();
+    res.status(response.status).json(data);
+  } catch (err) {
+    res.status(500).json({ error: { code: 'fetch_error', message: err.message } });
+  }
+});
+
+app.get('/api/cat/orders/:order_number', async (req, res) => {
+  const key = getCatApiKey();
+  if (!key) {
+    return res.status(400).json({ error: { code: 'missing_credentials', message: 'CAT_API_KEY is not configured on server. Check your environment variables.' } });
+  }
+  try {
+    const response = await fetch(`${CAT_BASE_URL}/orders/${encodeURIComponent(req.params.order_number)}`, {
+      headers: { 'Authorization': `Bearer ${key}` }
+    });
+    const data = await response.json();
+    res.status(response.status).json(data);
+  } catch (err) {
+    res.status(500).json({ error: { code: 'fetch_error', message: err.message } });
+  }
+});
+
+// 6. Place order (POST /orders with Idempotency-Key)
+app.post('/api/cat/orders', async (req, res) => {
+  const key = getCatApiKey();
+  if (!key) {
+    return res.status(400).json({ error: { code: 'missing_credentials', message: 'CAT_API_KEY is not configured on server. Check your environment variables.' } });
+  }
+  // Generate or forward Idempotency-Key
+  const idempotencyKey = req.headers['idempotency-key'] || `quickrev-cat-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  try {
+    const response = await fetch(`${CAT_BASE_URL}/orders`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(req.body),
+    });
+    const data = await response.json();
+    res.status(response.status).json(data);
+  } catch (err) {
+    res.status(500).json({ error: { code: 'fetch_error', message: err.message } });
+  }
+});
+
+// 7. Cancel order
+app.post('/api/cat/orders/:order_number/cancel', async (req, res) => {
+  const key = getCatApiKey();
+  if (!key) {
+    return res.status(400).json({ error: { code: 'missing_credentials', message: 'CAT_API_KEY is not configured on server. Check your environment variables.' } });
+  }
+  try {
+    const response = await fetch(`${CAT_BASE_URL}/orders/${encodeURIComponent(req.params.order_number)}/cancel`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${key}`,
+      },
+    });
+    const data = await response.json();
+    res.status(response.status).json(data);
+  } catch (err) {
+    res.status(500).json({ error: { code: 'fetch_error', message: err.message } });
+  }
 });
 
 // === STATIC PRODUCTION BUILD ===

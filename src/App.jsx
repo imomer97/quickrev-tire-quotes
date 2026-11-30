@@ -8,6 +8,7 @@ import CustomersPage from './components/CustomersPage.jsx';
 import SettingsPage from './components/SettingsPage.jsx';
 import DTHubPanel from './components/DTHubPanel.jsx';
 import DTWheelsPanel from './components/DTWheelsPanel.jsx';
+import ConvenientHubPanel from './components/ConvenientHubPanel.jsx';
 import { useTireData } from './hooks/useTireData.js';
 import { useQuoteHistory } from './hooks/useQuoteHistory.js';
 
@@ -96,6 +97,12 @@ export default function App() {
             pricingConfig={pricingConfig}
             setPricingConfig={setPricingConfig}
           />
+        )}
+        {activeTab === 'convenient' && (
+          <ConvenientHubPanel onSelectTire={(tire) => {
+            if (addTire) addTire(tire);
+            setActiveTab('search');
+          }} />
         )}
         {activeTab === 'dtTire' && (
           <DTHubPanel onSelectTire={(tire) => {

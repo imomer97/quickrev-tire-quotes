@@ -124,8 +124,8 @@ export function isSeasonApplicable(item) {
 export const DISTRIBUTORS = [
   { id: 'canadaTire', name: 'Canada Tire', hasApi: true },
   { id: 'dtTire', name: 'DT Tire (Groupe Touchette)', hasApi: true },
+  { id: 'convenient', name: 'Convenient Auto & Tire', hasApi: true },
   { id: 'starTires', name: 'Star Tires LTD', hasApi: false },
-  { id: 'convenient', name: 'Convenient Auto & Tire', hasApi: false },
 ];
 
 // ========== TIRE TIERS ==========

@@ -5,6 +5,7 @@ export default function Header({ activeTab, setActiveTab, syncAllWarehouses, syn
   const isB2B = !!(pricingConfig && pricingConfig.wholesale);
   const tabs = [
     { id: 'search', label: 'Search & Quote', short: 'Search' },
+    { id: 'convenient', label: 'Convenient Auto', short: 'Convenient' },
     { id: 'dtTire', label: 'DT Tire Orders', short: 'DT Tire' },
     { id: 'dtWheels', label: 'DT Wheels', short: 'DT Wheels' },
     { id: 'fitment', label: 'Fitment Finder', short: 'Fitment' },
