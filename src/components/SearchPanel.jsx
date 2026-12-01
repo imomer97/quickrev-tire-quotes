@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { resizeImageFile } from '../utils/imageResize';
+import { searchCatTires } from '../utils/catApi';
 
 /**
  * Searchable input with past-customer suggestions drawn from quote history.
@@ -187,6 +188,66 @@ export default function SearchPanel({ tires, updateTire, deleteTire, addTire, bu
   const isB2B = !!(pricingConfig && pricingConfig.wholesale);
   // === SEARCH & FILTERS ===
   const [searchSize, setSearchSize] = useState('');
+  const [liveCatTires, setLiveCatTires] = useState([]);
+  const [isCatSearching, setIsCatSearching] = useState(false);
+
+  // Auto-query Convenient Auto live API when searching by tire size (debounced)
+  useEffect(() => {
+    const q = searchSize.trim();
+    const digits = q.replace(/[^0-9]/g, '');
+    if (digits.length < 6) {
+      setLiveCatTires([]);
+      setIsCatSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setIsCatSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await searchCatTires({ size: q });
+        if (cancelled) return;
+        if (res && Array.isArray(res.results)) {
+          const mapped = res.results.map((t) => {
+            const stockCount = t.stock?.count ?? (t.stock?.in_stock ? 4 : 0);
+            const seasonMap = {
+              winter: 'Winter',
+              all_season: 'All-Season',
+              all_weather: 'All-Weather',
+              summer: 'All-Season',
+            };
+            const season = seasonMap[t.season] || 'All-Season';
+            return {
+              id: `cat-${t.part_id || t.part_number}`,
+              brand: t.brand || 'Convenient Auto',
+              model: t.description || t.style || t.part_number || 'Unknown',
+              size: t.size || q,
+              wholesale: parseFloat(t.price) || 0,
+              stock: stockCount,
+              season,
+              distributorId: 'convenient',
+              tier: getTierForBrand('convenient', t.brand || ''),
+              partNumber: t.part_number || t.part_id,
+              category: 'tire',
+              source: 'api',
+              isLive: true,
+              image: t.image && !t.image.includes('unavailable') && !t.image.includes('not_available') ? t.image : null,
+            };
+          });
+          setLiveCatTires(mapped);
+        } else {
+          setLiveCatTires([]);
+        }
+      } catch {
+        if (!cancelled) setLiveCatTires([]);
+      } finally {
+        if (!cancelled) setIsCatSearching(false);
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchSize]);
   // Show metric equivalents next to imperial (flotation) sizes on cards,
   // e.g. "35X12.50R20 · 318/60R20" — helps customers cross-reference sizes.
   const [showMetricEquiv, setShowMetricEquiv] = useState(() => localStorage.getItem('quickrev_show_metric_equiv') === '1');
@@ -539,7 +600,11 @@ export default function SearchPanel({ tires, updateTire, deleteTire, addTire, bu
 
   // === FILTER & SORT LOGIC ===
   const filteredTires = useMemo(() => {
-    let results = tires.filter(tire => {
+    // Replace manual Convenient Auto entries with live Convenient Auto API results
+    const baseTires = liveCatTires.length > 0
+      ? [...liveCatTires, ...tires.filter(t => !(t.distributorId === 'convenient' && t.source !== 'api'))]
+      : tires;
+    let results = baseTires.filter(tire => {
       // FIXED: Multi-field search (brand, model, size with special char handling)
       if (searchSize) {
         const searchLower = searchSize.toLowerCase();
@@ -654,7 +719,7 @@ export default function SearchPanel({ tires, updateTire, deleteTire, addTire, bu
     });
 
     return results;
-  }, [tires, searchSize, activeDistributors, activeTiers, activeSeasons, activeCategories, activeBoltPatterns, activeDiameters, activeWidths, activeFitments, inStockOnly, minStock, sortBy, showInstall, vehicleType, buyFromQuickRev, getTireStock, getEffectiveRetail]);
+  }, [tires, liveCatTires, searchSize, activeDistributors, activeTiers, activeSeasons, activeCategories, activeBoltPatterns, activeDiameters, activeWidths, activeFitments, inStockOnly, minStock, sortBy, showInstall, vehicleType, buyFromQuickRev, getTireStock, getEffectiveRetail]);
 
   function getTireCalculations(tire) {
     // Service line items (installation-only quotes) price as one job from
