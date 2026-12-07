@@ -201,19 +201,19 @@ export function useTireData() {
   fitmentsRef.current = fitments;
 
   useEffect(() => {
-    localStorage.setItem(FITMENTS_KEY, JSON.stringify(fitments));
+    try { localStorage.setItem(FITMENTS_KEY, JSON.stringify(fitments)); } catch {}
   }, [fitments]);
 
   useEffect(() => {
-    localStorage.setItem(INSTALL_RATES_KEY, JSON.stringify(installServiceRates));
+    try { localStorage.setItem(INSTALL_RATES_KEY, JSON.stringify(installServiceRates)); } catch {}
   }, [installServiceRates]);
 
   useEffect(() => {
-    localStorage.setItem(CUSTOM_DIST_KEY, JSON.stringify(customDistributors));
+    try { localStorage.setItem(CUSTOM_DIST_KEY, JSON.stringify(customDistributors)); } catch {}
   }, [customDistributors]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tires));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tires)); } catch {}
   }, [tires]);
 
   // On load, collapse duplicate Canada Tire part numbers left over from
