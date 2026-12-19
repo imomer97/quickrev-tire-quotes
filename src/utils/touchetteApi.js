@@ -2,7 +2,7 @@
 // QuickRev - Groupe Touchette (DT Tire) API Client Service
 // ============================================================
 
-const PROXY_URL = 'http://localhost:3001/api/touchette';
+const PROXY_URL = import.meta.env.VITE_API_BASE_URL || '/api/touchette';
 
 /**
  * 1. Search Tires (TireInquiry)
