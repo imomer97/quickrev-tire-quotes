@@ -66,16 +66,15 @@ function getGTCredentials() {
 
 /**
  * Generate Groupe Touchette Signature & Timestamp
- * Signature = Base64(HMAC_SHA256(Base64Decode(secretKey), `${b2bId}_${UtcNow}_${soldTo_id}_${soldTo_key}_${b2bId}`))
+ * Signature = Base64(HMAC_SHA256(secretKey, `${b2bId}_${UtcNow}_${soldTo_id}_${soldTo_key}_${b2bId}`))
  */
 function generateGTSignature(creds) {
   const now = new Date();
   // Format: yyyy-MM-ddTHH:mm:ss.SSS (ISO string without trailing Z)
   const utcNow = now.toISOString().slice(0, 23);
   const plainText = `${creds.b2bId}_${utcNow}_${creds.soldTo_id}_${creds.soldTo_key}_${creds.b2bId}`;
-  const keyBuffer = Buffer.from(creds.secretKey, 'base64');
   const signature = crypto
-    .createHmac('sha256', keyBuffer)
+    .createHmac('sha256', creds.secretKey)
     .update(plainText)
     .digest('base64');
 
