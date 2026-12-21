@@ -290,6 +290,15 @@ export function generateOptionsPDF({
       ? (itemQty === 1 ? '1 bundle' : `${itemQty} bundles (4 tires + 4 rims each)`)
       : String(itemQty != null ? itemQty : tire.stock);
 
+    const getShippingTime = (item) => {
+      if (item.shippingTime) return item.shippingTime;
+      const d = item.distributorId || '';
+      if (d === 'canadaTire') return '3-7 business days';
+      if (d === 'dtTire') return item.etaDescription || 'Same-day / Next day';
+      if (d === 'convenient' || d === 'starTires') return 'Same-day / Next day';
+      return '—';
+    };
+
     const row = [
       rowCategory(tire),
       tire.brand,
@@ -297,6 +306,7 @@ export function generateOptionsPDF({
       sizeCell,
       tire.season || '—',
       qtyCell,
+      getShippingTime(tire),
       formatCurrency(tirePrice),  // effective price (sale while active, else regular)
     ];
     if (showPeriod) row.push(salePeriod);               // e.g. "Aug 1 – 15" or "until Aug 15"
@@ -325,15 +335,15 @@ export function generateOptionsPDF({
   // === TABLE HEADERS ===
   // First column is a one-word category tab so the customer can scan tires vs.
   // wheels/rims vs. parts at a glance. Absent/legacy items render as "Tire".
-  const tableHeaders = ['Category', 'Brand', 'Model', 'Size', 'Season', 'Qty', 'Price/ea'];
+  const tableHeaders = ['Category', 'Brand', 'Model', 'Size', 'Season', 'Qty', 'Shipping', 'Price/ea'];
   if (showPeriod) tableHeaders.push('Sale Period');
   if (showInstallCol) tableHeaders.push('Install/ea');
   tableHeaders.push('HST', 'Total');
 
   // Fixed widths keep headers / season / size / price from wrapping the text.
   // Model (index 1) auto-sizes to whatever width remains on the page.
-  const col = { category: 0, brand: 1, model: 2, size: 3, season: 4, stock: 5, price: 6 };
-  let next = 7;
+  const col = { category: 0, brand: 1, model: 2, size: 3, season: 4, stock: 5, shipping: 6, price: 7 };
+  let next = 8;
   if (showPeriod) col.period = next++;
   if (showInstallCol) col.install = next++;
   col.hst = next++;
@@ -358,6 +368,7 @@ export function generateOptionsPDF({
         [col.size]: { cellWidth: 26 },
         [col.season]: { cellWidth: 19 },
         [col.stock]: { cellWidth: 13 },
+        [col.shipping]: { cellWidth: 21 },
         [col.price]: { cellWidth: 16 },
       }
     : showInstallCol || showPeriod
@@ -367,6 +378,7 @@ export function generateOptionsPDF({
           [col.size]: { cellWidth: 28 },
           [col.season]: { cellWidth: 19 },
           [col.stock]: { cellWidth: 13 },
+          [col.shipping]: { cellWidth: 22 },
           [col.price]: { cellWidth: 15 },
         }
       : {
@@ -375,6 +387,7 @@ export function generateOptionsPDF({
           [col.size]: { cellWidth: 26 },
           [col.season]: { cellWidth: 19 },
           [col.stock]: { cellWidth: 14 },
+          [col.shipping]: { cellWidth: 24 },
           [col.price]: { cellWidth: 17 },
         };
   if (showPeriod) columnStyles[col.period] = { cellWidth: 21 };
