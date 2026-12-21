@@ -230,7 +230,7 @@ export default function SearchPanel({ tires, updateTire, deleteTire, addTire, bu
               category: 'tire',
               source: 'api',
               isLive: true,
-              image: t.image && !t.image.includes('unavailable') && !t.image.includes('not_available') ? t.image : null,
+              image: null,
             };
           });
           setLiveCatTires(mapped);
