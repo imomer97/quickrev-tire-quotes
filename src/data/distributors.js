@@ -16,9 +16,10 @@ export const MARKUP_PER_TIRE = 10.00;
 export const DEFAULT_PRICING_CONFIG = {
   wholesale: false,
   markup: { type: 'flat', value: MARKUP_PER_TIRE },   // type: 'flat' | 'percent'
+  distributorMarkups: {},                           // { [distributorId]: { type: 'flat' | 'percent', value: number } }
 };
 
-let pricingConfig = { ...DEFAULT_PRICING_CONFIG, markup: { ...DEFAULT_PRICING_CONFIG.markup } };
+let pricingConfig = { ...DEFAULT_PRICING_CONFIG, markup: { ...DEFAULT_PRICING_CONFIG.markup }, distributorMarkups: {} };
 
 export function getPricingConfig() {
   return pricingConfig;
@@ -29,20 +30,26 @@ export function setPricingConfig(next) {
     ...pricingConfig,
     ...(next || {}),
     markup: { ...pricingConfig.markup, ...((next && next.markup) || {}) },
+    distributorMarkups: (next && next.distributorMarkups !== undefined)
+      ? next.distributorMarkups
+      : (pricingConfig.distributorMarkups || {}),
   };
 }
 
 /**
- * The effective markup for an item: per-item override > global markup setting
- * (flat $ or % of purchase cost). In B2B (wholesale) mode the result is halved.
- * Purchase cost itself is never touched.
+ * The effective markup for an item: per-item override > per-distributor rule >
+ * global markup setting (flat $ or % of purchase cost). In B2B (wholesale) mode
+ * the result is halved. Purchase cost itself is never touched.
  */
 export function getEffectiveMarkup(purchaseCost, item) {
   let markup;
   if (item && item.markupOverride != null && Number.isFinite(parseFloat(item.markupOverride))) {
     markup = parseFloat(item.markupOverride);
   } else {
-    const cfg = pricingConfig.markup;
+    const distRule = item && item.distributorId && pricingConfig.distributorMarkups
+      ? pricingConfig.distributorMarkups[item.distributorId]
+      : null;
+    const cfg = (distRule && distRule.type) ? distRule : pricingConfig.markup;
     markup = cfg.type === 'percent'
       ? purchaseCost * (parseFloat(cfg.value) || 0) / 100
       : (parseFloat(cfg.value) || 0);

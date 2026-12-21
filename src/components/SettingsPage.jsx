@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatCurrency } from '../data/distributors.js';
+import { formatCurrency, DISTRIBUTORS } from '../data/distributors.js';
 
 const DEFAULTS = {
   wholesale: false,
@@ -70,6 +70,60 @@ export default function SettingsPage({ pricingConfig, setPricingConfig }) {
         <p className="text-xs mt-1 text-muted">
           A per-item markup override on an item card always wins over this setting.
         </p>
+      </div>
+
+      {/* Per-distributor markup rules */}
+      <div className="border border-slate-200 rounded-lg p-4">
+        <h3 className="font-semibold mb-2">Per-Distributor Markup Rules</h3>
+        <p className="text-xs text-muted mb-3">
+          Override the global markup for specific distributors (e.g. Canada Tire 20%, Convenient Auto $10, Star Tires $10). Per-item overrides on individual cards still take priority.
+        </p>
+        <div className="space-y-2.5">
+          {DISTRIBUTORS.map((dist) => {
+            const distMap = cfg.distributorMarkups || {};
+            const rule = distMap[dist.id] || null;
+            const mode = rule ? rule.type : 'default';
+            const setDistRule = (nextRule) => {
+              const nextMap = { ...distMap };
+              if (!nextRule) delete nextMap[dist.id];
+              else nextMap[dist.id] = nextRule;
+              setPricingConfig({ ...cfg, distributorMarkups: nextMap });
+              flashSaved();
+            };
+            return (
+              <div key={dist.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-b-0">
+                <span className="text-sm font-medium min-w-44">{dist.name}</span>
+                <div className="flex items-center gap-2">
+                  <select
+                    className="input select w-48 text-sm"
+                    value={mode}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === 'default') setDistRule(null);
+                      else setDistRule({ type: val, value: rule ? rule.value : (val === 'percent' ? 20 : 10) });
+                    }}
+                  >
+                    <option value="default">Use Global Default</option>
+                    <option value="flat">Flat ($ per item)</option>
+                    <option value="percent">Percent (% of cost)</option>
+                  </select>
+                  {mode !== 'default' && (
+                    <div className="flex items-center gap-1">
+                      <span className="text-sm font-medium">{mode === 'percent' ? '+%' : '+$'}</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        className="input w-20 text-sm"
+                        value={rule?.value ?? ''}
+                        onChange={(e) => setDistRule({ type: mode, value: parseFloat(e.target.value) || 0 })}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Bundle install rate */}
