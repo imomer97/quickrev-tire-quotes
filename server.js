@@ -908,7 +908,7 @@ async function callGroupeTouchetteService(service, reqBody, language = 'en') {
   const { utcNow, signature } = generateGTSignature(creds);
 
   // Format: {baseURL}/{service}/{b2bId}/{language}/{UtcNow}
-  const endpointUrl = `${env.baseUrl}/${service}/${encodeURIComponent(creds.b2bId)}/${language}/${encodeURIComponent(utcNow)}`;
+  const endpointUrl = `${env.baseUrl}/${service}/${encodeURIComponent(creds.b2bId)}/${language}/${utcNow}`;
 
   // Construct payload conforming to Touchette specs
   const payload = {
